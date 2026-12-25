@@ -1,0 +1,15 @@
+{
+  "name": "ticketrush",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TicketRush high-concurrency event ticket booking system",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:worker": "npm --prefix backend run dev:worker",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "test": "npm --prefix backend test",
+    "migrate": "npm --prefix backend run migrate",
+    "seed": "npm --prefix backend run seed"
+  }
+}

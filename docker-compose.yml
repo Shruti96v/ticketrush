@@ -1,0 +1,101 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ticketrush-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ticketrush}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ticketrush}
+      POSTGRES_DB: ${POSTGRES_DB:-ticketrush}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ticketrush} -d ${POSTGRES_DB:-ticketrush}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: ticketrush-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ticketrush-api
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://localhost:3000}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ticketrush}:${POSTGRES_PASSWORD:-ticketrush}@postgres:5432/${POSTGRES_DB:-ticketrush}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-ticketrush-dev-secret-change-me-in-production-min-32-chars}
+      SEAT_HOLD_TTL_SECONDS: ${SEAT_HOLD_TTL_SECONDS:-300}
+      RATE_LIMIT_IP_MAX: ${RATE_LIMIT_IP_MAX:-120}
+      RATE_LIMIT_USER_MAX: ${RATE_LIMIT_USER_MAX:-60}
+      RATE_LIMIT_DISABLED: ${RATE_LIMIT_DISABLED:-false}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-rzp_test_mock_key_id}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-rzp_test_mock_key_secret}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-rzp_webhook_mock_secret}
+      RAZORPAY_MOCK_MODE: ${RAZORPAY_MOCK_MODE:-true}
+      EMAIL_MODE: ${EMAIL_MODE:-mock}
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "node dist/db/migrate.js && node dist/db/seed.js && node dist/server.js"
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ticketrush-worker
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ticketrush}:${POSTGRES_PASSWORD:-ticketrush}@postgres:5432/${POSTGRES_DB:-ticketrush}
+      REDIS_URL: redis://redis:6379
+      EMAIL_MODE: ${EMAIL_MODE:-mock}
+      EXPIRY_SWEEP_INTERVAL_MS: ${EXPIRY_SWEEP_INTERVAL_MS:-60000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:4000/api/v1
+    container_name: ticketrush-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
