@@ -1,5 +1,7 @@
 # TicketRush — High-Concurrency Event Ticket Booking System
 
+**Live Demo:** [ticketrush-sable.vercel.app](https://ticketrush-sable.vercel.app) · **API Health:** [ticketrush-production-848e255f.up.railway.app/health](https://ticketrush-production-848e255f.up.railway.app/health)
+
 TicketRush is a backend-heavy event ticket booking platform built with **Node.js, TypeScript, Express, PostgreSQL, Redis, BullMQ, Docker**, and a **React (Vite)** frontend. It is engineered around a single core invariant: **two users can never book the same seat, even under heavy parallel contention or duplicate payment webhooks.**
 
 ---
